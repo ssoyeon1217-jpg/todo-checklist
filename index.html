@@ -314,6 +314,23 @@ dialog{max-height:85vh;max-height:85dvh;overscroll-behavior:contain;overflow-y:a
   dialog{zoom:1.6}
   .toast,.snack{zoom:1.6}
 }
+/* ---------- 강의 복습 [복습] ---------- */
+.rv{background:var(--paper);border-radius:14px;padding:10px 12px;margin-bottom:20px}
+.rv:empty{display:none}
+.rv h2{margin:0;font-size:1.05rem;font-weight:400}
+.rv-head{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;color:inherit;padding:2px 0;cursor:pointer;text-align:left}
+.rv-head small{color:var(--soft);font-size:.8rem}
+.rv-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bg)}
+.rv-row .txt{font-size:.95rem}
+.rv-row small{color:var(--soft);font-size:.75rem;flex:none}
+.rv-row .mk{border-color:var(--ink);color:var(--ink)}
+.rv-row .mk[data-m="o"],.rv-row .mk[data-m="t"],.rv-row .mk[data-m="x"]{border-color:transparent}
+.rv-btn{flex:none;border:0;border-radius:8px;padding:8px 12px;font-size:.82rem;cursor:pointer;background:var(--note);color:#1f2a33}
+.rv-btn.ghost{background:var(--bg);color:var(--ink)}
+.rv-form{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+.rv-form input{flex:1;min-width:0;border:0;border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink)}
+.rv-form select{border:0;border-radius:8px;background:var(--bg);color:var(--ink);padding:0 4px}
+/* ---------- /강의 복습 끝 ---------- */
 </style>
 </head>
 <body>
@@ -341,6 +358,8 @@ dialog{max-height:85vh;max-height:85dvh;overscroll-behavior:contain;overflow-y:a
       <button type="button" id="addBtn">추가</button>
     </div>
   </div>
+
+  <div class="rv" id="rv"></div><!--[복습]-->
 
   <div class="rail" id="rail"></div>
 
@@ -706,6 +725,7 @@ async function openDay(){
   if(secOpenFor!==id){secOpen={};secOpenFor=id}
   const local=lsGet("todo:"+id);
   day=norm(local);dayStamp=stampOf(local);render();
+  if(dbChecked)loadReview(); /*[복습]*/
   const tok=++openTok;
   const fresh=await loadDoc(id);
   if(tok!==openTok||"d-"+ymd(cur)!==id||editing)return;
@@ -1043,6 +1063,7 @@ function render(){
   if(!someday.length){const e=document.createElement("li");e.className="empty";e.textContent="날짜가 안 정해진 일은 '언젠가'를 골라 적어두세요";sd.append(e)}
   document.getElementById("sdCount").textContent=someday.length?someday.length+"개":"";
   setupSort();
+  renderReview(); /*[복습]*/
   {const ms=Math.round(performance.now()-_rt);if(ms>60)diag.log("화면 갱신 "+ms+"ms")}   /*[진단]*/
 }
 
@@ -1331,7 +1352,7 @@ async function saveImage(){
 document.getElementById("saveImg").onclick=saveImage;
 
 /* ---------- 백업 [백업] ---------- */
-const BK_ID=/^(d-\d{4}-\d{2}-\d{2}|f-\d{4}-\d{2}-\d{2}|routines|someday|settings|map-scope|map-cfg)$/;
+const BK_ID=/^(d-\d{4}-\d{2}-\d{2}|f-\d{4}-\d{2}-\d{2}|routines|someday|settings|map-scope|map-cfg|review)$/;
 async function collectAll(){                       /* 이 기기 + 계정에 있는 것을 모으고, 같은 항목은 더 최근 것을 남김 */
   const out={};let remoteOk=true;
   for(let i=0;i<localStorage.length;i++){
@@ -1399,6 +1420,10 @@ function cleanDoc(id,o){
   }else if(id==="settings"){
     const ends={};WORK.forEach(w=>{const v=o.ends&&o.ends[w.key];if(hmToMin(v)!==null)ends[w.key]=v});
     d={on:o.on!==false,ends,rest:(Array.isArray(o.rest)?o.rest:[0,6]).filter(n=>Number.isInteger(n)&&n>=0&&n<=6),autoRoutine:o.autoRoutine!==false};
+  }else if(id==="review"){
+    d={items:(Array.isArray(o.items)?o.items:[]).slice(0,3000).filter(l=>l&&RV_TEAM[l.team]&&/^\d{4}-\d{2}-\d{2}$/.test(l.watched)).map(l=>{
+      const hist={};Object.keys(l.hist||{}).forEach(k=>{if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&["o","t","x"].includes(l.hist[k]))hist[k]=l.hist[k]});
+      return {id:cText(l.id||newId(),40),team:l.team,title:cText(l.title,200),watched:l.watched,hist}})};
   }else if(id==="map-scope"){
     d={text:cText(o.text,5000)};
   }else if(id==="map-cfg"){
@@ -2138,6 +2163,112 @@ rmDlg.addEventListener("change",e=>{
   else if(e.target.id==="rmDue"){rm.cfg.dueDays=Math.min(60,Math.max(1,Number(e.target.value)|0||5));rmSaveCfg();rmCompute()}
 });
 /* ---------- /범위 지도 화면 끝 ---------- */
+
+/* ---------- 강의 복습 [복습]: 들은 날 기준 1·3·7·14·30일 누적복습 ---------- */
+const REVIEW_ON=true;   /* ← false 로 바꾸면 복습 기능이 통째로 꺼집니다(기록은 남아 있어요) */
+const RV_INT=[1,3,7,14,30];
+const RV_TEAM={bsg:"백승기",gjk:"구자경"};
+const RV_WEEK=[null,"bsg","gjk","bsg","gjk","bsg","gjk"];   /* 일~토: 월수금 백승기, 화목토 구자경 */
+let rvDoc=lsGet("todo:review")||{items:[]},rvOpen=true,rvForm=false,rvEdit=null,rvReady=false;
+const rvPlus=(s,n)=>{const[y,m,d]=s.split("-").map(Number);return ymd(new Date(y,m-1,d+n))};
+/* date 보다 앞선 표시만 차례로 적용해서 지금 단계와 다음 복습일을 계산 */
+function rvState(l,date){
+  const gap=i=>RV_INT[i]-(i?RV_INT[i-1]:0);
+  let stage=0,due=rvPlus(l.watched,1);
+  Object.keys(l.hist||{}).filter(d=>d<date).sort().forEach(d=>{
+    if(stage>=RV_INT.length)return;
+    const m=l.hist[d];
+    if(m==="o"){stage++;if(stage<RV_INT.length)due=rvPlus(d,gap(stage))}
+    else if(m==="t")due=rvPlus(d,gap(stage));
+    else if(m==="x"){stage=0;due=rvPlus(d,1)}
+  });
+  return {stage,due,done:stage>=RV_INT.length};
+}
+function rvList(date,today){
+  return rvDoc.items.map(l=>({l,s:rvState(l,date),m:(l.hist||{})[date]||""}))
+    .filter(x=>x.l.watched<date&&(x.m||(!x.s.done&&(date===today?x.s.due<=date:date>today&&x.s.due===date))))
+    .sort((a,b)=>a.s.due.localeCompare(b.s.due)||b.l.watched.localeCompare(a.l.watched));
+}
+function rvSave(){saveDoc("review",rvDoc);renderReview()}
+async function loadReview(){
+  if(!REVIEW_ON)return;
+  const r=await loadDoc("review");
+  if(r&&Array.isArray(r.items)&&stampOf(r)>stampOf(rvDoc))rvDoc=r;
+  rvReady=true;renderReview();
+}
+function rvAdd(team,title){
+  const n=rvDoc.items.filter(l=>l.team===team).length+1;
+  rvDoc.items.push({id:newId(),team,title:title||RV_TEAM[team]+" "+n+"회",watched:ymd(cur),hist:{}});
+  rvForm=false;rvSave();
+}
+function renderReview(){
+  const box=document.getElementById("rv");if(!box)return;
+  box.innerHTML="";
+  if(!REVIEW_ON)return;
+  const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+  const btn=(cls,txt,fn)=>{const b=el("button",cls,txt);b.type="button";b.onclick=fn;return b};
+  const date=ymd(cur),today=ymd(new Date()),future=date>today;
+  const list=rvList(date,today),watched=rvDoc.items.filter(l=>l.watched===date),team=RV_WEEK[cur.getDay()];
+  const left=list.filter(x=>!x.m).length;
+  const h=el("h2"),hb=btn("rv-head","",()=>{rvOpen=!rvOpen;renderReview()});
+  hb.setAttribute("aria-expanded",String(rvOpen));
+  hb.append(el("span","",(rvOpen?"▼":"▶")+" 강의 복습"),el("small","",list.length?(future?list.length+"개 예정":left?left+"개 남음":"모두 표시함"):""));
+  h.append(hb);box.append(h);
+  if(!rvOpen)return;
+  if(!rvReady){box.append(el("div","rv-row","불러오는 중…"));return}
+  const title=(l,prefix)=>{
+    if(rvEdit===l.id){
+      const f=el("div","rv-form"),i=el("input");i.value=l.title;i.setAttribute("aria-label","강의 이름");
+      const ok=()=>{const v=i.value.trim();if(v)l.title=v;rvEdit=null;rvSave()};
+      onEnter(i,ok);
+      f.append(i,btn("rv-btn","저장",ok),btn("rv-btn ghost","삭제",()=>{
+        const at=rvDoc.items.indexOf(l);rvDoc.items.splice(at,1);rvEdit=null;rvSave();
+        showSnack("강의를 지웠어요",()=>{rvDoc.items.splice(at,0,l);rvSave()});
+      }));
+      return f;
+    }
+    return btn("txt",prefix+l.title,()=>{rvEdit=l.id;renderReview()});
+  };
+  /* 새 강의 */
+  watched.forEach(l=>{const r=el("div","rv-row");r.append(title(l,"들음 · "),el("small","","내일부터 복습"));box.append(r)});
+  if(team&&!watched.some(l=>l.team===team)){
+    const r=el("div","rv-row");r.append(el("span","txt","새 강의 · "+RV_TEAM[team]));
+    if(!future)r.append(btn("rv-btn","들었어요",()=>rvAdd(team)));
+    box.append(r);
+  }
+  /* 복습 */
+  list.forEach(x=>{
+    const r=el("div","rv-row");
+    if(!future){
+      const mk=btn("mk","",()=>{
+        const nx={"":"o",o:"t",t:"x",x:""}[x.m];x.l.hist=x.l.hist||{};
+        if(nx)x.l.hist[date]=nx;else delete x.l.hist[date];
+        rvSave();
+      });
+      mk.dataset.m=x.m;mk.innerHTML=markSvg(x.m||"o");if(!x.m)mk.classList.add("ec");
+      mk.setAttribute("aria-label",x.l.title+" · "+(MARK_NAME[x.m]||"표시 없음")+" · 누르면 바뀌어요");
+      r.append(mk);
+    }
+    const late=!x.m&&x.s.due<date;
+    r.append(title(x.l,""),el("small","",(RV_INT[x.s.stage]||30)+"일차"+(late?" · 밀림":"")));
+    box.append(r);
+  });
+  /* 다른 날·다른 팀 강의 기록 */
+  if(future)return;
+  if(rvForm){
+    const f=el("div","rv-form"),sel=el("select"),i=el("input");
+    Object.keys(RV_TEAM).forEach(k=>{const o=el("option","",RV_TEAM[k]);o.value=k;sel.append(o)});
+    sel.value=team||"bsg";sel.setAttribute("aria-label","강의 팀");
+    i.placeholder="강의 이름(비워도 돼요)";i.setAttribute("aria-label","강의 이름");
+    const ok=()=>rvAdd(sel.value,i.value.trim());
+    onEnter(i,ok);
+    f.append(sel,i,btn("rv-btn","기록",ok),btn("rv-btn ghost","취소",()=>{rvForm=false;renderReview()}));
+    box.append(f);
+  }else{
+    const r=el("div","rv-row");r.append(btn("rv-btn ghost","+ 들은 강의 기록",()=>{rvForm=true;renderReview()}));box.append(r);
+  }
+}
+/* ---------- /강의 복습 끝 ---------- */
 
 /* ---------- 시작 ---------- */
 (async()=>{

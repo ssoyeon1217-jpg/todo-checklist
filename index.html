@@ -334,6 +334,9 @@ dialog{max-height:85vh;max-height:85dvh;overscroll-behavior:contain;overflow-y:a
 .rv-top .rv-head{flex:1;min-width:0}
 button.rv-row{width:100%;border-left:0;border-right:0;border-bottom:0;background:transparent;color:var(--soft);font-size:.9rem}
 .rv-form .txt{flex:1 1 100%}
+.sub[hidden]{display:none}
+.rv-label{color:var(--soft);font-size:.8rem;margin-top:8px}
+.rv-more{margin:6px 6px 0 0}
 .rvd{background:var(--bg);border-radius:12px;padding:8px 10px;margin-bottom:8px;display:grid;gap:4px}
 .rvd.now{box-shadow:inset 0 0 0 3px var(--ink)}
 .rvd.past{opacity:.6}
@@ -360,8 +363,12 @@ button.rv-row{width:100%;border-left:0;border-right:0;border-bottom:0;background
     <button class="nav" id="next" aria-label="다음 날">›</button>
   </header>
   <div class="sub">
-    <button class="pill" id="modeBtn"></button><!--[쉬는날]-->
     <button class="pill" id="today">오늘로</button>
+    <button class="pill" id="rvCalBtn">복습 일정</button>
+    <button class="pill" id="moreBtn" aria-expanded="false">더보기</button>
+  </div>
+  <div class="sub" id="moreBox" hidden>
+    <button class="pill" id="modeBtn"></button><!--[쉬는날]-->
     <button class="pill" id="monthBtn">월간</button><!--[월간]-->
     <button class="pill" id="mapBtn">범위 지도</button><!--[범위지도]-->
     <button class="pill" id="editRoutine">루틴 설정</button>
@@ -432,7 +439,7 @@ button.rv-row{width:100%;border-left:0;border-right:0;border-bottom:0;background
     <h3 id="rvTitle">복습 일정</h3>
     <button type="button" class="nav" id="rvNext" aria-label="다음 주">›</button>
   </div>
-  <p><span class="rvc bsg rvkey">백승기</span> <span class="rvc gjk rvkey">구자경</span> · 점선은 일정대로 들었을 때의 예정이에요. 날짜를 누르면 그날로 가요.</p>
+  <p><span class="rvc bsg rvkey">백승기</span> <span class="rvc gjk rvkey">구자경</span></p>
   <div id="rvDays"></div>
   <div class="row"><span></span><button type="button" class="btn main" id="rvClose">닫기</button></div>
 </dialog>
@@ -2284,31 +2291,10 @@ function renderReview(){
   const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
   const btn=(cls,txt,fn)=>{const b=el("button",cls,txt);b.type="button";b.onclick=fn;return b};
   const date=ymd(cur),today=ymd(new Date()),future=date>today;
-  const list=rvList(date,today),watched=rvDoc.items.filter(l=>l.watched===date),team=cur.getDay()%2?"bsg":"gjk";
-  const left=list.filter(x=>!x.m).length;
-  const h=el("h2"),hb=btn("rv-head","",()=>{rvOpen=!rvOpen;renderReview()});
-  hb.setAttribute("aria-expanded",String(rvOpen));
-  hb.append(el("span","",(rvOpen?"▼":"▶")+" 강의 복습"),el("small","",list.length?(future?list.length+"개 예정":left?left+"개 남음":"모두 표시함"):""));
-  h.append(hb,btn("rv-btn ghost","복습 일정 보기",rvOpenCal));h.className="rv-top";box.append(h);
-  if(!rvOpen)return;
+  box.append(el("h2","","강의 복습"));
   if(!rvReady){box.append(el("div","rv-row","불러오는 중…"));return}
-  const title=(l,prefix)=>{
-    if(rvEdit===l.id){
-      const f=el("div","rv-form"),i=el("input");i.value=l.title;i.setAttribute("aria-label","강의 이름");
-      const w=el("input");w.type="date";w.value=l.watched;w.max=ymd(new Date());w.setAttribute("aria-label","들은 날");
-      const ok=()=>{const v=i.value.trim();if(v)l.title=v;if(w.value&&w.value<=ymd(new Date()))l.watched=w.value;rvEdit=null;rvSave()};
-      onEnter(i,ok);
-      f.append(i,w,btn("rv-btn","저장",ok),btn("rv-btn ghost","삭제",()=>{
-        const at=rvDoc.items.indexOf(l);rvDoc.items.splice(at,1);rvEdit=null;rvSave();
-        showSnack("강의를 지웠어요",()=>{rvDoc.items.splice(at,0,l);rvSave()});
-      }));
-      return f;
-    }
-    return btn("txt",prefix+l.title,()=>{rvEdit=l.id;renderReview()});
-  };
-  /* 새 강의: 일정표에서 */
-  watched.forEach(l=>{const r=el("div","rv-row");r.append(title(l,"들음 · "),el("small","","내일부터 복습"));box.append(r)});
-  const unheard=rvUnheard();
+  const list=rvList(date,today),watched=rvDoc.items.filter(l=>l.watched===date),unheard=rvUnheard();
+  /* 들을 강의 한 줄 (이름을 누르면 들을 날 바꾸기) */
   const slot=(x,note)=>{
     if(rvMoving===x.id){
       const f=el("div","rv-form"),i=el("input");i.type="date";i.value=x.plan;i.setAttribute("aria-label",x.title+" 들을 날");
@@ -2318,24 +2304,32 @@ function renderReview(){
       box.append(f);return;
     }
     const r=el("div","rv-row");
-    r.append(btn("txt","새 강의 · "+x.title,()=>{rvMoving=x.id;renderReview()}),el("small","",note));
+    r.append(btn("txt",x.title,()=>{rvMoving=x.id;renderReview()}),el("small","",note));
     if(!future)r.append(btn("rv-btn","들었어요",()=>rvHear(x)));
     box.append(r);
   };
-  unheard.filter(x=>x.plan===date).forEach(x=>slot(x,rvMD(x.up)+" 업로드"));
-  if(date===today){
-    const late=unheard.filter(x=>x.plan<date);
-    if(late.length){
-      box.append(btn("rv-head rv-row",(rvLate?"▼":"▶")+" 밀린 강의 "+late.length+"개",()=>{rvLate=!rvLate;renderReview()}));
-      if(rvLate)late.forEach(x=>slot(x,rvMD(x.plan)+" 예정"));
+  /* 들은 강의 (이름을 누르면 고치기) */
+  const title=l=>{
+    if(rvEdit===l.id){
+      const f=el("div","rv-form"),i=el("input");i.value=l.title;i.setAttribute("aria-label","강의 이름");
+      const w=el("input");w.type="date";w.value=l.watched;w.max=today;w.setAttribute("aria-label","들은 날");
+      const ok=()=>{const v=i.value.trim();if(v)l.title=v;if(w.value&&w.value<=today)l.watched=w.value;rvEdit=null;rvSave()};
+      onEnter(i,ok);
+      f.append(i,w,btn("rv-btn","저장",ok),btn("rv-btn ghost","삭제",()=>{
+        const at=rvDoc.items.indexOf(l);rvDoc.items.splice(at,1);rvEdit=null;rvSave();
+        showSnack("강의를 지웠어요",()=>{rvDoc.items.splice(at,0,l);rvSave()});
+      }));
+      return f;
     }
-    const next=unheard.filter(x=>x.plan>date).slice(0,6);
-    if(next.length){
-      box.append(btn("rv-head rv-row",(rvEarly?"▼":"▶")+" 미리 듣기 · 날짜 바꾸기",()=>{rvEarly=!rvEarly;renderReview()}));
-      if(rvEarly)next.forEach(x=>slot(x,rvMD(x.plan)+" 예정"));
-    }
-  }
-  /* 복습 */
+    return btn("txt",l.title,()=>{rvEdit=l.id;renderReview()});
+  };
+
+  const todo=unheard.filter(x=>x.plan===date||(date===today&&x.plan<date));
+  if(todo.length||watched.length)box.append(el("div","rv-label","듣기"));
+  todo.forEach(x=>slot(x,x.plan<date?"밀림":""));
+  watched.forEach(l=>{const r=el("div","rv-row");r.append(title(l),el("small","","들음 ✓"));box.append(r)});
+
+  if(list.length)box.append(el("div","rv-label","복습"));
   list.forEach(x=>{
     const r=el("div","rv-row");
     if(!future){
@@ -2348,24 +2342,26 @@ function renderReview(){
       mk.setAttribute("aria-label",x.l.title+" · "+(MARK_NAME[x.m]||"표시 없음")+" · 누르면 바뀌어요");
       r.append(mk);
     }
-    const late=!x.m&&x.s.due<date;
-    r.append(title(x.l,""),el("small","",(RV_INT[x.s.stage]||30)+"일차"+(late?" · 밀림":"")));
+    r.append(title(x.l),el("small","",(RV_INT[x.s.stage]||30)+"일차"+(!x.m&&x.s.due<date?" · 밀림":"")));
     box.append(r);
   });
-  /* 다른 날·다른 팀 강의 기록 */
+  if(!todo.length&&!watched.length&&!list.length)box.append(el("div","rv-row","이 날은 할 강의가 없어요"));
   if(future)return;
+
+  /* 그 밖의 강의를 들었을 때 */
+  box.append(btn("rv-btn ghost rv-more",rvEarly?"닫기":"+ 다른 강의 들었어요",()=>{rvEarly=!rvEarly;rvForm=false;renderReview()}));
+  if(!rvEarly)return;
+  unheard.filter(x=>x.plan>date).slice(0,4).forEach(x=>slot(x,rvMD(x.plan)));
   if(rvForm){
     const f=el("div","rv-form"),sel=el("select"),i=el("input");
     Object.keys(RV_TEAM).forEach(k=>{const o=el("option","",RV_TEAM[k]);o.value=k;sel.append(o)});
-    sel.value=team||"bsg";sel.setAttribute("aria-label","강의 팀");
-    i.placeholder="강의 이름(비워도 돼요)";i.setAttribute("aria-label","강의 이름");
+    sel.setAttribute("aria-label","강의 팀");
+    i.placeholder="강의 이름";i.setAttribute("aria-label","강의 이름");
     const ok=()=>rvAdd(sel.value,i.value.trim());
     onEnter(i,ok);
-    f.append(sel,i,btn("rv-btn","기록",ok),btn("rv-btn ghost","취소",()=>{rvForm=false;renderReview()}));
+    f.append(sel,i,btn("rv-btn","기록",ok));
     box.append(f);
-  }else{
-    const r=el("div","rv-row");r.append(btn("rv-btn ghost","+ 들은 강의 기록",()=>{rvForm=true;renderReview()}));box.append(r);
-  }
+  }else box.append(btn("rv-btn ghost rv-more","직접 입력",()=>{rvForm=true;renderReview()}));
 }
 /* 앞으로의 복습 날짜: 제때 ○ 로 복습한다고 보고 계산 */
 function rvProject(today){
@@ -2398,21 +2394,23 @@ function rvDrawCal(){
   const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
   for(let i=0;i<7;i++){
     const d=rvPlus(mon,i),v=map[d]||{heard:[],rev:[]};
+    if(!v.heard.length&&!v.rev.length&&d!==today)continue;
     const card=el("div","rvd"+(d===today?" now":"")+(d<today?" past":""));
     const head=el("button","rvd-head");head.type="button";
-    head.append(el("b","",rvMD(d)+" ("+"월화수목금토일"[i]+")"+(d===today?" · 오늘":"")),el("small","",v.rev.length?"복습 "+v.rev.length:""));
-    head.onclick=()=>{const[y,m,dd]=d.split("-").map(Number);cur=new Date(y,m-1,dd);rvOpen=true;rvDlg.close();openDay()};
+    head.append(el("b","",rvMD(d)+" ("+"월화수목금토일"[i]+")"+(d===today?" · 오늘":"")));
+    head.onclick=()=>{const[y,m,dd]=d.split("-").map(Number);cur=new Date(y,m-1,dd);rvDlg.close();openDay()};
     card.append(head);
-    v.heard.forEach(x=>card.append(el("div","rvc new "+x.team,(x.done?"들음 ":"새 강의 ")+x.title)));
-    v.rev.sort((a,b)=>a.n-b.n).forEach(x=>{
-      const c=el("div","rvc "+x.team+(x.plan?" plan":""));
-      c.append(el("span","rvn",x.n+"일차"),document.createTextNode(x.title+(x.mark?" "+MARKS[x.mark]:"")));card.append(c);
-    });
+    const chip=(x,tag,extra)=>{const c=el("div","rvc "+x.team+(extra||""));c.append(el("span","rvn",tag),document.createTextNode(x.title+(x.mark?" "+MARKS[x.mark]:"")));card.append(c)};
+    v.heard.forEach(x=>chip(x,x.done?"들음":"듣기"," new"));
+    v.rev.sort((a,b)=>a.n-b.n).forEach(x=>chip(x,x.n+"일차"));
     if(!v.heard.length&&!v.rev.length)card.append(el("div","rvc none","없음"));
     box.append(card);
   }
+  if(!box.children.length)box.append(el("p","","이 주에는 일정이 없어요"));
 }
 function rvOpenCal(){rvWeek=0;rvDrawCal();rvDlg.showModal()}
+document.getElementById("rvCalBtn").onclick=rvOpenCal;
+document.getElementById("moreBtn").onclick=()=>{const m=document.getElementById("moreBox");m.hidden=!m.hidden;document.getElementById("moreBtn").setAttribute("aria-expanded",String(!m.hidden))};
 document.getElementById("rvPrev").onclick=()=>{rvWeek--;rvDrawCal()};
 document.getElementById("rvNext").onclick=()=>{rvWeek++;rvDrawCal()};
 document.getElementById("rvClose").onclick=()=>rvDlg.close();

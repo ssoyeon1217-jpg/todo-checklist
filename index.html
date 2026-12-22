@@ -1409,6 +1409,45 @@ function drawDay(ctx,draw){
   }
   y+=76;
   const textX=P+60,maxW=W-P-textX-30,subX=textX+48,subMax=W-P-subX-30;
+  /* 강의 복습 (화면의 '강의 복습' 칸과 같은 내용) */
+  let lectures=0;
+  if(REVIEW_ON&&rvReady){
+    const date=ymd(cur),today=ymd(new Date()),future=date>today;
+    const hear=rvUnheard().filter(x=>x.plan===date||(date===today&&x.plan<date)).map(x=>({title:x.title,note:x.plan<date?"밀림":"",m:""}))
+      .concat(rvDoc.items.filter(l=>l.watched===date).map(l=>({title:l.title,note:"들음",m:"done"})));
+    const revs=rvList(date,today).map(x=>({title:x.l.title,note:(RV_INT[x.s.stage]||30)+"일차"+(!x.m&&x.s.due<date?" · 밀림":""),m:x.m,noBox:future}));
+    lectures=hear.length+revs.length;
+    if(lectures){
+      if(draw){ctx.font="700 30px "+FONT;ctx.fillStyle=C.soft;ctx.textAlign="left";ctx.fillText("강의 복습",P,y+30);ctx.fillStyle=C.line;ctx.fillRect(P,y+48,W-2*P,2)}
+      y+=56;
+      [["듣기",hear],["복습",revs]].forEach(([label,rows])=>{
+        if(!rows.length)return;
+        if(draw){ctx.font="24px "+FONT;ctx.fillStyle=C.soft;ctx.textAlign="left";ctx.fillText(label,P,y+36)}
+        y+=44;
+        rows.forEach(r=>{
+          ctx.font="34px "+FONT;const ls=wrapText(ctx,r.title,W-P-textX-190);
+          if(draw){
+            const top=y+15,size=32;
+            if(!r.noBox){
+              ctx.lineWidth=2.5;
+              if(r.m==="done"){rr(ctx,P,top,size,size,10);ctx.fillStyle=C.ink;ctx.fill();
+                ctx.beginPath();ctx.moveTo(P+size*.26,top+size*.52);ctx.lineTo(P+size*.43,top+size*.7);ctx.lineTo(P+size*.76,top+size*.3);ctx.strokeStyle=C.paper;ctx.lineWidth=4;ctx.stroke()}
+              else if(r.m){ctx.strokeStyle=C.ink;ctx.lineWidth=3.5;ctx.beginPath();
+                if(r.m==="o")ctx.arc(P+16,top+16,12,0,Math.PI*2);
+                else if(r.m==="t"){ctx.moveTo(P+16,top+3);ctx.lineTo(P+30,top+28);ctx.lineTo(P+2,top+28);ctx.closePath()}
+                else{ctx.moveTo(P+5,top+5);ctx.lineTo(P+27,top+27);ctx.moveTo(P+27,top+5);ctx.lineTo(P+5,top+27)}
+                ctx.stroke()}
+              else{rr(ctx,P,top,size,size,10);ctx.strokeStyle=C.box;ctx.stroke()}
+            }
+            ctx.font="34px "+FONT;ctx.fillStyle=C.ink;ctx.textAlign="left";ls.forEach((ln,i)=>ctx.fillText(ln,textX,y+42+i*46));
+            ctx.font="26px "+FONT;ctx.fillStyle=C.soft;ctx.textAlign="right";ctx.fillText(r.note,W-P,y+42);
+          }
+          y+=ls.length*46+18;
+        });
+      });
+      y+=30;
+    }
+  }
   SECTIONS.forEach(s=>{
     const list=day[s.key];if(!list.length)return;
     const d=list.filter(t=>t.done).length;
@@ -1459,13 +1498,13 @@ function drawDay(ctx,draw){
     });
     y+=bh+30;
   });
-  if(!total){ctx.font="32px "+FONT;if(draw){ctx.fillStyle=C.soft;ctx.textAlign="center";ctx.fillText("할 일이 없어요",W/2,y+30)}y+=80}
+  if(!total&&!lectures){ctx.font="32px "+FONT;if(draw){ctx.fillStyle=C.soft;ctx.textAlign="center";ctx.fillText("할 일이 없어요",W/2,y+30)}y+=80}
   return y+P-40;
 }
 async function saveImage(){
   try{
     try{ /* 글꼴을 먼저 받아야 그림에도 같은 글꼴이 써져요 */
-      const all=JSON.stringify(day)+"월화수목금토일완료할 일이 없어요0123456789"+SECTIONS.map(x=>x.name).join("");
+      const all=JSON.stringify(day)+JSON.stringify(rvDoc)+rvUnheard().map(x=>x.title).join("")+"강의복습듣기들음밀림차·월화수목금토일완료할 일이 없어요0123456789"+SECTIONS.map(x=>x.name).join("");
       await Promise.all([400,700].map(w=>document.fonts.load(w+' 34px "Pretendard Variable"',all)));await document.fonts.ready}catch(e){}
     const c=document.createElement("canvas");c.width=1080;c.height=100;
     const h=drawDay(c.getContext("2d"),false);

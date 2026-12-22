@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-skin="d">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>오늘 할 일</title>
-<meta name="theme-color" content="#b2c7d9">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="할 일">
@@ -18,7 +18,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js" onload="try{setupSort()}catch(e){}"></script>
-<script>try{if(localStorage.getItem("todo:skin")!=="old")document.documentElement.dataset.skin="d"}catch(e){document.documentElement.dataset.skin="d"}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
@@ -474,7 +473,6 @@ html[data-skin="d"] .rv:empty{display:none}
     <button class="pill" id="editRoutine">루틴 설정</button>
     <button class="pill" id="saveImg">이미지로 저장</button>
     <button class="pill" id="foldBtn">설정</button>
-    <button class="pill" id="skinBtn"></button><!--[skin-d]-->
   </div>
   <div class="progress"><span id="count"></span><div class="bar"><i id="fill" style="width:0"></i></div><button type="button" class="sync" id="syncStat"></button></div>
 
@@ -1372,10 +1370,6 @@ function drawRestDays(){
     box.append(b);
   });
 }
-{const b=document.getElementById("skinBtn"),r=document.documentElement,m=document.querySelector('meta[name="theme-color"]'),
-  paint=()=>{const d=r.dataset.skin==="d";b.textContent=d?"이전 디자인":"새 디자인";if(m)m.content=d?"#ffffff":"#b2c7d9"};
-  b.onclick=()=>{const d=r.dataset.skin!=="d";if(d)r.dataset.skin="d";else delete r.dataset.skin;try{localStorage.setItem("todo:skin",d?"d":"old")}catch(e){}paint()};
-  paint();} /*[skin-d]*/
 document.getElementById("foldBtn").onclick=()=>{document.getElementById("autoRoutineOn").checked=autoRoutine;document.getElementById("foldOn").checked=fold.on;drawFoldTimes(fold.ends);restDraft=[...restDays];drawRestDays();foldDlg.showModal()};
 document.getElementById("foldReset").onclick=()=>{document.getElementById("autoRoutineOn").checked=true;document.getElementById("foldOn").checked=FOLD_DEFAULT.on;drawFoldTimes(FOLD_DEFAULT.ends);restDraft=[0,6];drawRestDays()};
 document.getElementById("foldCancel").onclick=()=>foldDlg.close();
@@ -1398,32 +1392,30 @@ function wrapText(ctx,text,maxW){
   if(line)lines.push(line);return lines.length?lines:[""];
 }
 function drawDay(ctx,draw){
-  const W=1080,P=64,FONT='"Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
-  const C={bg:"#b2c7d9",note:"#fee500",ink:"#1f2a33",soft:"#5d6f7e",paper:"#ffffff"};
-  const dots={rest:"#d9648b",go:"#f5a524",school:"#3b82c4",back:"#8a63d2",home:"#2f8f6b"};
+  const W=1080,P=64,FONT='"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+  const C={bg:"#ffffff",ink:"#222326",soft:"#73757c",line:"#ececee",track:"#f4f4f5",box:"#b9bbc1",paper:"#ffffff"};
   let y=P;
   if(draw){ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,ctx.canvas.height)}
   // 제목
   const title=(cur.getMonth()+1)+"월 "+cur.getDate()+"일 ("+WD[cur.getDay()]+")";
-  ctx.font="52px "+FONT;if(draw){ctx.fillStyle=C.ink;ctx.textAlign="center";ctx.fillText(title,W/2,y+46)}
-  y+=90;
+  ctx.font="700 54px "+FONT;if(draw){ctx.fillStyle=C.ink;ctx.textAlign="left";ctx.fillText(title,P,y+50)}
+  y+=100;
   // 진행
   let total=0,done=0;SECTIONS.forEach(s=>{total+=day[s.key].length;done+=day[s.key].filter(t=>t.done).length});
   if(draw){
-    rr(ctx,P,y,W-2*P,76,24);ctx.fillStyle=C.paper;ctx.fill();
-    ctx.font="30px "+FONT;ctx.textAlign="left";ctx.fillStyle=C.soft;ctx.fillText(done+" / "+total+" 완료",P+30,y+49);
-    const bx=P+230,bw=W-2*P-260;rr(ctx,bx,y+32,bw,14,7);ctx.fillStyle=C.bg;ctx.fill();
-    if(total){rr(ctx,bx,y+32,bw*done/total,14,7);ctx.fillStyle=C.note;ctx.fill()}
+    ctx.font="28px "+FONT;ctx.textAlign="left";ctx.fillStyle=C.soft;const lb=done+" / "+total+" 완료";ctx.fillText(lb,P,y+20);
+    const bx=P+ctx.measureText(lb).width+28,bw=W-P-bx;rr(ctx,bx,y+6,bw,10,5);ctx.fillStyle=C.track;ctx.fill();
+    if(done){rr(ctx,bx,y+6,bw*done/total,10,5);ctx.fillStyle=C.ink;ctx.fill()}
   }
-  y+=116;
-  const textX=P+116,maxW=W-P-textX-30,subX=textX+48,subMax=W-P-subX-30;
+  y+=76;
+  const textX=P+60,maxW=W-P-textX-30,subX=textX+48,subMax=W-P-subX-30;
   SECTIONS.forEach(s=>{
     const list=day[s.key];if(!list.length)return;
     const d=list.filter(t=>t.done).length;
     if(draw){
-      ctx.beginPath();ctx.arc(P+12,y+20,12,0,Math.PI*2);ctx.fillStyle=dots[s.key];ctx.fill();
-      ctx.font="36px "+FONT;ctx.fillStyle=C.ink;ctx.textAlign="left";ctx.fillText(s.name,P+40,y+32);
-      const nw=ctx.measureText(s.name).width;ctx.font="26px "+FONT;ctx.fillStyle=C.soft;ctx.fillText(d+"/"+list.length,P+56+nw,y+32);
+      ctx.font="700 30px "+FONT;ctx.fillStyle=C.soft;ctx.textAlign="left";ctx.fillText(s.name,P,y+30);
+      const nw=ctx.measureText(s.name).width;ctx.font="26px "+FONT;ctx.fillText(d+"/"+list.length,P+nw+16,y+30);
+      ctx.fillStyle=C.line;ctx.fillRect(P,y+48,W-2*P,2);
     }
     y+=56;
     // 말풍선 높이 계산
@@ -1435,11 +1427,10 @@ function drawDay(ctx,draw){
         rows.push({t:sb,ls:sl,sub:true,parentDone:!!t.done,study:isStudy(t),h:sl.length*38+8})});
     });
     const bh=rows.reduce((a,r)=>a+r.h,0)+28;
-    if(draw){rr(ctx,P+40,y,W-2*P-40,bh,[28,8,28,28]);ctx.fillStyle=C.note;ctx.fill()}
     let ry=y+18;
     rows.forEach(r=>{
       if(draw){
-        const off=r.sub?(textX+6):(P+68),size=r.sub?24:32,top=ry+(r.sub?7:9);
+        const off=r.sub?(textX+6):P,size=r.sub?24:32,top=ry+(r.sub?7:9);
         const mm=r.sub?(mkOf(r.t)||(EMPTY_CIRCLE?"e":"")):"";
         if(mm){                                   /* 공부 표시: 네모 없이 ○ △ ✕ 모양만 */
           ctx.save();if(mm==="e")ctx.globalAlpha=.3;ctx.strokeStyle=C.ink;ctx.lineWidth=3.2;ctx.lineJoin="round";ctx.lineCap="round";ctx.beginPath();
@@ -1449,15 +1440,15 @@ function drawDay(ctx,draw){
           else{ctx.moveTo(X(4.5),Y(4.5));ctx.lineTo(X(15.5),Y(15.5));ctx.moveTo(X(15.5),Y(4.5));ctx.lineTo(X(4.5),Y(15.5))}
           ctx.stroke();ctx.restore();
         }else{
-        rr(ctx,off,top,size,size,r.sub?6:8);ctx.lineWidth=3;ctx.strokeStyle=C.ink;
+        rr(ctx,off,top,size,size,r.sub?7:10);ctx.lineWidth=2.5;ctx.strokeStyle=r.t.done?C.ink:C.box;
         if(r.t.done){ctx.fillStyle=C.ink;ctx.fill();
           ctx.beginPath();ctx.moveTo(off+size*.26,top+size*.52);ctx.lineTo(off+size*.43,top+size*.7);ctx.lineTo(off+size*.76,top+size*.3);
-          ctx.strokeStyle=C.note;ctx.lineWidth=r.sub?3:4;ctx.stroke()}
+          ctx.strokeStyle=C.paper;ctx.lineWidth=r.sub?3:4;ctx.stroke()}
         else ctx.stroke();
         }
         ctx.font=(r.sub?"28px ":"34px ")+FONT;ctx.textAlign="left";
         const struck=r.t.done;
-        ctx.fillStyle=struck?"rgba(31,42,51,.45)":C.ink;
+        ctx.fillStyle=struck?"rgba(34,35,38,.4)":C.ink;
         const lh=r.sub?38:46,x=r.sub?subX:textX;
         r.ls.forEach((ln,i)=>{
           const by=ry+(r.sub?28:36)+i*lh;ctx.fillText(ln,x,by);
@@ -1466,14 +1457,16 @@ function drawDay(ctx,draw){
       }
       ry+=r.h;
     });
-    y+=bh+44;
+    y+=bh+30;
   });
   if(!total){ctx.font="32px "+FONT;if(draw){ctx.fillStyle=C.soft;ctx.textAlign="center";ctx.fillText("할 일이 없어요",W/2,y+30)}y+=80}
   return y+P-40;
 }
 async function saveImage(){
   try{
-    try{await document.fonts.ready}catch(e){}
+    try{ /* 글꼴을 먼저 받아야 그림에도 같은 글꼴이 써져요 */
+      const all=JSON.stringify(day)+"월화수목금토일완료할 일이 없어요0123456789"+SECTIONS.map(x=>x.name).join("");
+      await Promise.all([400,700].map(w=>document.fonts.load(w+' 34px "Pretendard Variable"',all)));await document.fonts.ready}catch(e){}
     const c=document.createElement("canvas");c.width=1080;c.height=100;
     const h=drawDay(c.getContext("2d"),false);
     c.height=Math.ceil(h);

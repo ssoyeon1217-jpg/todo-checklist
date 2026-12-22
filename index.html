@@ -16,7 +16,6 @@
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js" onload="try{setupSort()}catch(e){}"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -457,6 +456,12 @@ html[data-skin="d"] .ed-bar .ok{background:#222326;color:#fff;border:1px solid #
 html[data-skin="d"] .ed-bar select,html[data-skin="d"] .ed-bar button:not(.ok){border:1px solid #dcdde0}
 html[data-skin="d"] .ed-in{border:1.5px solid #b9bbc1}
 html[data-skin="d"] .ed-in:focus-visible{outline:0;border-color:#222326}
+/* 남은 옛 모양 정리 */
+html[data-skin="d"] .btn.main,html[data-skin="d"] .rm-act .btn.main,html[data-skin="d"] .rm-seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+html[data-skin="d"] .mcell.has{background:#cfd0d6;color:#222326;font-weight:700}
+html[data-skin="d"] li > .subs,html[data-skin="d"] li > .pick,html[data-skin="d"] li > .ed-subs{order:6}
+html[data-skin="d"] :focus-visible{outline-color:var(--ink)}
+html[data-skin="d"] .toast,html[data-skin="d"] .snack{background:#222326}
 /* ---------- /새 디자인 끝 ---------- */
 </style>
 </head>

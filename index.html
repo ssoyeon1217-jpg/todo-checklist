@@ -18,6 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js" onload="try{setupSort()}catch(e){}"></script>
+<script>try{if(localStorage.getItem("todo:skin")!=="old")document.documentElement.dataset.skin="d"}catch(e){document.documentElement.dataset.skin="d"}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
 :root{
   --bg:#b2c7d9; --paper:#ffffff; --note:#fee500; --ink:#1f2a33; --soft:#5d6f7e;
@@ -353,6 +355,56 @@ button.rv-row{width:100%;border-left:0;border-right:0;border-bottom:0;background
 .rvn{display:inline-block;min-width:3.6em;color:var(--soft);font-size:.78rem}
 .rvkey{display:inline-block}
 /* ---------- /강의 복습 끝 ---------- */
+/* ---------- 새 디자인(흑백 노트 + 색 띠) [skin-d] ---------- */
+html[data-skin="d"]{--bg:#f1f1ef;--paper:#fff;--ink:#111;--soft:#555;--line:#d9d9d9}
+html[data-skin="d"] body{background:var(--paper);font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+html[data-skin="d"] header h1{font-size:1.5rem;font-weight:700;text-align:left}
+html[data-skin="d"] .nav{background:transparent}
+html[data-skin="d"] dialog .nav{background:var(--bg)}
+html[data-skin="d"] .sub{justify-content:flex-end}
+html[data-skin="d"] .pill{border-color:transparent;padding-left:8px;padding-right:8px}
+html[data-skin="d"] .progress{padding:4px 0;border-radius:0}
+html[data-skin="d"] .bar{height:4px;border-radius:0}
+html[data-skin="d"] .bar i{background:var(--ink)}
+html[data-skin="d"] .composer{padding:0;border-radius:0}
+html[data-skin="d"] .addrow input{border:1.5px solid var(--ink);border-radius:0;background:var(--paper)}
+html[data-skin="d"] .addrow button{background:var(--ink);color:var(--paper);border-radius:0}
+html[data-skin="d"] .rail{padding-left:0;border-top:2px solid var(--ink);margin-top:4px}
+html[data-skin="d"] .rail:empty{display:none}
+html[data-skin="d"] .rail::before,html[data-skin="d"] section::before{display:none}
+html[data-skin="d"] .rail section{display:grid;grid-template-columns:68px minmax(0,1fr);margin:0;border-bottom:1px solid var(--ink)}
+html[data-skin="d"] .rail h2,html[data-skin="d"] .rv h2{margin:0;background:#eee;background:color-mix(in srgb,var(--dot,#f5c400) 30%,#fff);color:#111;font-size:.85rem;font-weight:700}
+html[data-skin="d"] .rail .sechead{flex-direction:column;align-items:flex-start;gap:0;width:100%;height:100%;justify-content:flex-start;padding:10px 6px 8px 8px;word-break:keep-all}
+html[data-skin="d"] .rail .sechead .chev{display:none}
+html[data-skin="d"] .rail .sechead small{color:#333;font-weight:400;font-size:.72rem}
+html[data-skin="d"] .rail section.folded .sechead small::after{content:" ▾"}
+html[data-skin="d"] .rail .bubble{background:transparent;color:var(--ink);border-radius:0;padding:0 0 0 8px;min-width:0}
+html[data-skin="d"] .rail ul.main>li{border-radius:0}
+html[data-skin="d"] .rail ul.main>li+li{border-top:1px solid var(--line)}
+html[data-skin="d"] .rail li.editing{background:var(--bg)}
+html[data-skin="d"] .cb{border:1.5px solid var(--ink);border-radius:0}
+html[data-skin="d"] .cb:checked{background:var(--ink)}
+html[data-skin="d"] .cb:checked::after{border-color:var(--paper)}
+html[data-skin="d"] .mk{border-color:var(--ink);color:var(--ink);border-width:1.5px;border-radius:0}
+html[data-skin="d"] .mk[data-m="o"],html[data-skin="d"] .mk[data-m="t"],html[data-skin="d"] .mk[data-m="x"],html[data-skin="d"] .mk.ec{border-color:transparent}
+html[data-skin="d"] .rv .mk.ec{border-color:var(--ink)}
+html[data-skin="d"] .sgrip{color:var(--ink)}
+html[data-skin="d"] .ed-sub .sgrip{color:inherit}
+html[data-skin="d"] .rv{display:grid;grid-template-columns:68px minmax(0,1fr);border-radius:0;padding:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink)}
+html[data-skin="d"] .rv:empty{display:none}
+html[data-skin="d"] .rv h2{grid-column:1;grid-row:1/span 60;padding:10px 6px 8px 8px;word-break:keep-all;--dot:#f5c400}
+html[data-skin="d"] .rv>:not(h2){grid-column:2;margin-left:8px;min-width:0}
+html[data-skin="d"] .rv>.rv-row{border-top-color:var(--line)}
+html[data-skin="d"] .rv>button.rv-row,html[data-skin="d"] .rv>.rv-more{justify-self:start}
+html[data-skin="d"] .rv .rv-btn{border-radius:0;background:var(--ink);color:var(--paper)}
+html[data-skin="d"] .rv .rv-btn.ghost{background:var(--bg);color:var(--ink)}
+html[data-skin="d"] .rv:has(+ .rail:not(:empty)){margin-bottom:0;border-bottom:0}
+html[data-skin="d"] .rv:not(:empty)+.rail{margin-top:0;border-top:1px solid var(--ink)}
+html[data-skin="d"] .someday{border:1px solid var(--ink);border-radius:0}
+html[data-skin="d"] .someday li{border-radius:0}
+@media (prefers-color-scheme: dark){html[data-skin="d"]:not([data-theme="light"]){--bg:#2a2a2a;--paper:#161616;--ink:#f2f2f2;--soft:#b5b5b5;--line:#3a3a3a}}
+html[data-skin="d"][data-theme="dark"]{--bg:#2a2a2a;--paper:#161616;--ink:#f2f2f2;--soft:#b5b5b5;--line:#3a3a3a}
+/* ---------- /새 디자인 끝 ---------- */
 </style>
 </head>
 <body>
@@ -374,6 +426,7 @@ button.rv-row{width:100%;border-left:0;border-right:0;border-bottom:0;background
     <button class="pill" id="editRoutine">루틴 설정</button>
     <button class="pill" id="saveImg">이미지로 저장</button>
     <button class="pill" id="foldBtn">설정</button>
+    <button class="pill" id="skinBtn"></button><!--[skin-d]-->
   </div>
   <div class="progress"><span id="count"></span><div class="bar"><i id="fill" style="width:0"></i></div><button type="button" class="sync" id="syncStat"></button></div>
 
@@ -1271,6 +1324,10 @@ function drawRestDays(){
     box.append(b);
   });
 }
+{const b=document.getElementById("skinBtn"),r=document.documentElement,m=document.querySelector('meta[name="theme-color"]'),
+  paint=()=>{const d=r.dataset.skin==="d";b.textContent=d?"이전 디자인":"새 디자인";if(m)m.content=d?"#ffffff":"#b2c7d9"};
+  b.onclick=()=>{const d=r.dataset.skin!=="d";if(d)r.dataset.skin="d";else delete r.dataset.skin;try{localStorage.setItem("todo:skin",d?"d":"old")}catch(e){}paint()};
+  paint();} /*[skin-d]*/
 document.getElementById("foldBtn").onclick=()=>{document.getElementById("autoRoutineOn").checked=autoRoutine;document.getElementById("foldOn").checked=fold.on;drawFoldTimes(fold.ends);restDraft=[...restDays];drawRestDays();foldDlg.showModal()};
 document.getElementById("foldReset").onclick=()=>{document.getElementById("autoRoutineOn").checked=true;document.getElementById("foldOn").checked=FOLD_DEFAULT.on;drawFoldTimes(FOLD_DEFAULT.ends);restDraft=[0,6];drawRestDays()};
 document.getElementById("foldCancel").onclick=()=>foldDlg.close();

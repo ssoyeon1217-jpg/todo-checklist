@@ -330,6 +330,24 @@ dialog{max-height:85vh;max-height:85dvh;overscroll-behavior:contain;overflow-y:a
 .rv-form{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
 .rv-form input{flex:1;min-width:0;border:0;border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink)}
 .rv-form select{border:0;border-radius:8px;background:var(--bg);color:var(--ink);padding:0 4px}
+.rv-top{display:flex;align-items:center;gap:8px}
+.rv-top .rv-head{flex:1;min-width:0}
+button.rv-row{width:100%;border-left:0;border-right:0;border-bottom:0;background:transparent;color:var(--soft);font-size:.9rem}
+.rvd{background:var(--bg);border-radius:12px;padding:8px 10px;margin-bottom:8px;display:grid;gap:4px}
+.rvd.now{box-shadow:inset 0 0 0 3px var(--ink)}
+.rvd.past{opacity:.6}
+.rvd-head{display:flex;justify-content:space-between;border:0;background:transparent;color:var(--ink);padding:2px 0;cursor:pointer}
+.rvd-head small{color:var(--soft)}
+.rvc{background:var(--paper);border-radius:6px;border-left:5px solid;padding:3px 8px;font-size:.88rem;color:var(--ink)}
+.rvc.bsg{border-left-color:var(--c2)}
+.rvc.gjk{border-left-color:var(--c1)}
+.rvc.new{background:var(--note);color:#1f2a33}
+.rvc.plan{background:transparent;border:1px dashed var(--line);border-left:5px solid}
+.rvc.plan.bsg{border-left-color:var(--c2)}
+.rvc.plan.gjk{border-left-color:var(--c1)}
+.rvc.none{background:transparent;border:0;color:var(--soft)}
+.rvn{display:inline-block;min-width:3.6em;color:var(--soft);font-size:.78rem}
+.rvkey{display:inline-block}
 /* ---------- /강의 복습 끝 ---------- */
 </style>
 </head>
@@ -405,6 +423,17 @@ dialog{max-height:85vh;max-height:85dvh;overscroll-behavior:contain;overflow-y:a
     <button class="btn" id="mToday">이번 달</button>
     <button class="btn main" id="mClose">닫기</button>
   </div>
+</dialog>
+
+<dialog id="rvDlg"><!--[복습]-->
+  <div class="mhead">
+    <button type="button" class="nav" id="rvPrev" aria-label="이전 주">‹</button>
+    <h3 id="rvTitle">복습 일정</h3>
+    <button type="button" class="nav" id="rvNext" aria-label="다음 주">›</button>
+  </div>
+  <p><span class="rvc bsg rvkey">백승기</span> <span class="rvc gjk rvkey">구자경</span> · 점선은 일정대로 들었을 때의 예정이에요. 날짜를 누르면 그날로 가요.</p>
+  <div id="rvDays"></div>
+  <div class="row"><span></span><button type="button" class="btn main" id="rvClose">닫기</button></div>
 </dialog>
 
 <dialog id="diagDlg"><!--[진단]-->
@@ -2168,9 +2197,51 @@ rmDlg.addEventListener("change",e=>{
 const REVIEW_ON=true;   /* ← false 로 바꾸면 복습 기능이 통째로 꺼집니다(기록은 남아 있어요) */
 const RV_INT=[1,3,7,14,30];
 const RV_TEAM={bsg:"백승기",gjk:"구자경"};
-const RV_WEEK=[null,"bsg","gjk","bsg","gjk","bsg","gjk"];   /* 일~토: 월수금 백승기, 화목토 구자경 */
-let rvDoc=lsGet("todo:review")||{items:[]},rvOpen=true,rvForm=false,rvEdit=null,rvReady=false;
+/* 업로드 일정표(2026-12-21 ~ 2027-07-09). [첫 업로드일, 매주 과목을 순서대로 "과목*주수" · "-" 는 휴강] */
+const RV_PLAN={
+  bsg:[["2026-12-28","수학*6 -*1 수학*5 국어*3 수학*4 국어*3 수학*3 국어*2 수학*1"],
+       ["2026-12-30","총론*1 과학*25 국어*1 수학*1"],
+       ["2027-01-01","영어*8 수학*4 국어*3 수학*3 국어*4 수학*2 국어*3 수학*1"]],
+  gjk:[["2026-12-21","음악*7 -*1 음악*3 미술*3 실과*11 체육*4"],
+       ["2026-12-23","도덕*7 -*1 사회*17 통합교과*4"],
+       ["2026-12-25","미술*7 -*1 미술*4 체육·음악심화*10 실과*2 체육*5"]]
+};
+const RV_DELAY={bsg:0,gjk:1};      /* 올라온 날에서 며칠 뒤에 듣는지: 백승기는 당일, 구자경은 다음 날 */
+const RV_START="2026-12-22";       /* 이 날부터 안 들은 강의를 '밀림'으로 보여줌 */
+let rvDoc=lsGet("todo:review")||{items:[]},rvOpen=true,rvForm=false,rvEdit=null,rvReady=false,rvLate=false,rvWeek=0;
 const rvPlus=(s,n)=>{const[y,m,d]=s.split("-").map(Number);return ymd(new Date(y,m-1,d+n))};
+const rvMD=s=>Number(s.slice(5,7))+"/"+Number(s.slice(8,10));
+const RV_SLOTS=(()=>{
+  const out=[];
+  Object.keys(RV_PLAN).forEach(team=>{
+    const all=[];
+    RV_PLAN[team].forEach(([first,seq])=>{
+      let w=0;
+      seq.split(" ").forEach(part=>{const[subj,n]=part.split("*");
+        for(let i=0;i<Number(n);i++,w++)if(subj!=="-")all.push({team,subj,up:rvPlus(first,w*7)});
+      });
+    });
+    const cnt={};
+    all.sort((a,b)=>a.up.localeCompare(b.up)).forEach(x=>{
+      cnt[x.subj]=(cnt[x.subj]||0)+1;
+      x.id=team+"-"+x.up;x.plan=rvPlus(x.up,RV_DELAY[team]);x.title=RV_TEAM[team]+" "+x.subj+" "+cnt[x.subj];
+      out.push(x);
+    });
+  });
+  return out.sort((a,b)=>a.plan.localeCompare(b.plan));
+})();
+/* 아직 '들었어요'를 안 누른 일정. 직접 기록한 강의도 같은 팀·같은 날이면 들은 것으로 봄 */
+function rvUnheard(){
+  const ids=new Set(rvDoc.items.map(l=>l.id));
+  const manual=rvDoc.items.filter(l=>!/^(bsg|gjk)-\d{4}-/.test(l.id));
+  return RV_SLOTS.filter(x=>{
+    if(ids.has(x.id))return false;
+    const i=manual.findIndex(l=>l.team===x.team&&l.watched===x.plan);
+    if(i>-1){manual.splice(i,1);return false}
+    return x.plan>=RV_START;
+  });
+}
+function rvHear(x){rvDoc.items.push({id:x.id,team:x.team,title:x.title,watched:ymd(cur),hist:{}});rvSave()}
 /* date 보다 앞선 표시만 차례로 적용해서 지금 단계와 다음 복습일을 계산 */
 function rvState(l,date){
   const gap=i=>RV_INT[i]-(i?RV_INT[i-1]:0);
@@ -2208,12 +2279,12 @@ function renderReview(){
   const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
   const btn=(cls,txt,fn)=>{const b=el("button",cls,txt);b.type="button";b.onclick=fn;return b};
   const date=ymd(cur),today=ymd(new Date()),future=date>today;
-  const list=rvList(date,today),watched=rvDoc.items.filter(l=>l.watched===date),team=RV_WEEK[cur.getDay()];
+  const list=rvList(date,today),watched=rvDoc.items.filter(l=>l.watched===date),team=cur.getDay()%2?"bsg":"gjk";
   const left=list.filter(x=>!x.m).length;
   const h=el("h2"),hb=btn("rv-head","",()=>{rvOpen=!rvOpen;renderReview()});
   hb.setAttribute("aria-expanded",String(rvOpen));
   hb.append(el("span","",(rvOpen?"▼":"▶")+" 강의 복습"),el("small","",list.length?(future?list.length+"개 예정":left?left+"개 남음":"모두 표시함"):""));
-  h.append(hb);box.append(h);
+  h.append(hb,btn("rv-btn ghost","복습 일정 보기",rvOpenCal));h.className="rv-top";box.append(h);
   if(!rvOpen)return;
   if(!rvReady){box.append(el("div","rv-row","불러오는 중…"));return}
   const title=(l,prefix)=>{
@@ -2229,12 +2300,21 @@ function renderReview(){
     }
     return btn("txt",prefix+l.title,()=>{rvEdit=l.id;renderReview()});
   };
-  /* 새 강의 */
+  /* 새 강의: 일정표에서 */
   watched.forEach(l=>{const r=el("div","rv-row");r.append(title(l,"들음 · "),el("small","","내일부터 복습"));box.append(r)});
-  if(team&&!watched.some(l=>l.team===team)){
-    const r=el("div","rv-row");r.append(el("span","txt","새 강의 · "+RV_TEAM[team]));
-    if(!future)r.append(btn("rv-btn","들었어요",()=>rvAdd(team)));
+  const unheard=rvUnheard();
+  const slot=(x,note)=>{
+    const r=el("div","rv-row");r.append(el("span","txt","새 강의 · "+x.title),el("small","",note));
+    if(!future)r.append(btn("rv-btn","들었어요",()=>rvHear(x)));
     box.append(r);
+  };
+  unheard.filter(x=>x.plan===date).forEach(x=>slot(x,rvMD(x.up)+" 업로드"));
+  if(date===today){
+    const late=unheard.filter(x=>x.plan<date);
+    if(late.length){
+      box.append(btn("rv-head rv-row",(rvLate?"▼":"▶")+" 밀린 강의 "+late.length+"개",()=>{rvLate=!rvLate;renderReview()}));
+      if(rvLate)late.forEach(x=>slot(x,rvMD(x.plan)+" 예정"));
+    }
   }
   /* 복습 */
   list.forEach(x=>{
@@ -2268,6 +2348,54 @@ function renderReview(){
     const r=el("div","rv-row");r.append(btn("rv-btn ghost","+ 들은 강의 기록",()=>{rvForm=true;renderReview()}));box.append(r);
   }
 }
+/* 앞으로의 복습 날짜: 제때 ○ 로 복습한다고 보고 계산 */
+function rvProject(today){
+  const map={},add=(d,o)=>(map[d]||(map[d]={heard:[],rev:[]}));
+  const put=(d,kind,o)=>{add(d);map[d][kind].push(o)};
+  const chain=(l,stage,due,plan)=>{
+    for(let i=stage;i<RV_INT.length;i++){
+      put(due,"rev",{team:l.team,title:l.title,n:RV_INT[i],plan});
+      if(i+1<RV_INT.length)due=rvPlus(due,RV_INT[i+1]-RV_INT[i]);
+    }
+  };
+  rvDoc.items.forEach(l=>{
+    put(l.watched,"heard",{team:l.team,title:l.title,done:true});
+    Object.keys(l.hist||{}).filter(d=>d<=today).forEach(d=>put(d,"rev",{team:l.team,title:l.title,n:RV_INT[rvState(l,d).stage]||30,mark:l.hist[d]}));
+    const s=rvState(l,"9999");if(s.done)return;
+    chain(l,s.stage,s.due<today?today:s.due,false);
+  });
+  rvUnheard().filter(x=>x.plan>=today).forEach(x=>{
+    put(x.plan,"heard",{team:x.team,title:x.title});
+    chain(x,0,rvPlus(x.plan,1),true);
+  });
+  return map;
+}
+const rvDlg=document.getElementById("rvDlg");
+function rvDrawCal(){
+  const today=ymd(new Date()),t=new Date(),mon=rvPlus(today,-((t.getDay()+6)%7)+rvWeek*7),map=rvProject(today);
+  document.getElementById("rvTitle").textContent=rvMD(mon)+" ~ "+rvMD(rvPlus(mon,6));
+  const box=document.getElementById("rvDays");box.innerHTML="";
+  const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+  for(let i=0;i<7;i++){
+    const d=rvPlus(mon,i),v=map[d]||{heard:[],rev:[]};
+    const card=el("div","rvd"+(d===today?" now":"")+(d<today?" past":""));
+    const head=el("button","rvd-head");head.type="button";
+    head.append(el("b","",rvMD(d)+" ("+"월화수목금토일"[i]+")"+(d===today?" · 오늘":"")),el("small","",v.rev.length?"복습 "+v.rev.length:""));
+    head.onclick=()=>{const[y,m,dd]=d.split("-").map(Number);cur=new Date(y,m-1,dd);rvOpen=true;rvDlg.close();openDay()};
+    card.append(head);
+    v.heard.forEach(x=>card.append(el("div","rvc new "+x.team,(x.done?"들음 ":"새 강의 ")+x.title)));
+    v.rev.sort((a,b)=>a.n-b.n).forEach(x=>{
+      const c=el("div","rvc "+x.team+(x.plan?" plan":""));
+      c.append(el("span","rvn",x.n+"일차"),document.createTextNode(x.title+(x.mark?" "+MARKS[x.mark]:"")));card.append(c);
+    });
+    if(!v.heard.length&&!v.rev.length)card.append(el("div","rvc none","없음"));
+    box.append(card);
+  }
+}
+function rvOpenCal(){rvWeek=0;rvDrawCal();rvDlg.showModal()}
+document.getElementById("rvPrev").onclick=()=>{rvWeek--;rvDrawCal()};
+document.getElementById("rvNext").onclick=()=>{rvWeek++;rvDrawCal()};
+document.getElementById("rvClose").onclick=()=>rvDlg.close();
 /* ---------- /강의 복습 끝 ---------- */
 
 /* ---------- 시작 ---------- */

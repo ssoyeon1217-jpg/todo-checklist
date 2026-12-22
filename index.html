@@ -355,7 +355,7 @@ button.rv-row{width:100%;border-left:0;border-right:0;border-bottom:0;background
 .rvkey{display:inline-block}
 /* ---------- /강의 복습 끝 ---------- */
 /* ---------- 새 디자인(깔끔 노트 + 색 띠) [skin-d] ---------- */
-html[data-skin="d"]{--bg:#f4f4f5;--paper:#fff;--ink:#222326;--soft:#73757c;--line:#ececee}
+html[data-skin="d"]{--bg:#f4f4f5;--paper:#fff;--ink:#222326;--note:#e9e9ec;--soft:#73757c;--line:#ececee}
 html[data-skin="d"] body{background:var(--paper);font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:15px;letter-spacing:-.01em}
 html[data-skin="d"] .wrap{padding-left:18px;padding-right:18px}
 html[data-skin="d"] header{gap:0;margin-bottom:2px}
@@ -417,8 +417,8 @@ html[data-skin="d"] .rv>.rv-more{background:transparent;color:var(--soft);paddin
 html[data-skin="d"] .rv .rv-btn.ghost.rv-more{background:transparent;color:var(--soft)}
 html[data-skin="d"] .someday{margin-top:18px;border:0;border-radius:10px;background:var(--bg);font-size:.88rem}
 html[data-skin="d"] .someday li{background:var(--paper);border-radius:8px}
-@media (prefers-color-scheme: dark){html[data-skin="d"]:not([data-theme="light"]){--bg:#26272a;--paper:#161618;--ink:#ececee;--soft:#9a9ca3;--line:#2a2b2f}}
-html[data-skin="d"][data-theme="dark"]{--bg:#26272a;--paper:#161618;--ink:#ececee;--soft:#9a9ca3;--line:#2a2b2f}
+@media (prefers-color-scheme: dark){html[data-skin="d"]:not([data-theme="light"]){--bg:#26272a;--paper:#161618;--ink:#ececee;--note:#e9e9ec;--soft:#9a9ca3;--line:#2a2b2f}}
+html[data-skin="d"][data-theme="dark"]{--bg:#26272a;--paper:#161618;--ink:#ececee;--note:#e9e9ec;--soft:#9a9ca3;--line:#2a2b2f}
 /* 글자 키우기 */
 html[data-skin="d"] body{font-size:17px}
 html[data-skin="d"] dialog{font-size:17px}
@@ -451,6 +451,12 @@ html[data-skin="d"] .rail .sechead{flex-direction:row;align-items:baseline;justi
 html[data-skin="d"] .rv h2{justify-content:flex-start;padding:4px 0}
 html[data-skin="d"] .rail ul.main{border-top:1px solid var(--line)}
 html[data-skin="d"] .rv:empty{display:none}
+/* 편집창 */
+html[data-skin="d"] .ed-bar{background:var(--bg);box-shadow:none;padding:5px}
+html[data-skin="d"] .ed-bar .ok{background:#222326;color:#fff;border:1px solid #6b6d73}
+html[data-skin="d"] .ed-bar select,html[data-skin="d"] .ed-bar button:not(.ok){border:1px solid #dcdde0}
+html[data-skin="d"] .ed-in{border:1.5px solid #b9bbc1}
+html[data-skin="d"] .ed-in:focus-visible{outline:0;border-color:#222326}
 /* ---------- /새 디자인 끝 ---------- */
 </style>
 </head>

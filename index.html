@@ -2269,7 +2269,7 @@ function rvState(l,date){
 }
 function rvList(date,today){
   return rvDoc.items.map(l=>({l,s:rvState(l,date),m:(l.hist||{})[date]||""}))
-    .filter(x=>x.l.watched<date&&(x.m||(!x.s.done&&(date===today?x.s.due<=date:date>today&&x.s.due===date))))
+    .filter(x=>x.l.watched<date&&(x.m||(!x.s.done&&(date===today?x.s.due<=date:x.s.due===date))))
     .sort((a,b)=>a.s.due.localeCompare(b.s.due)||b.l.watched.localeCompare(a.l.watched));
 }
 function rvSave(){saveDoc("review",rvDoc);renderReview()}
@@ -2377,7 +2377,11 @@ function rvProject(today){
     put(l.watched,"heard",{team:l.team,title:l.title,done:true});
     Object.keys(l.hist||{}).filter(d=>d<=today).forEach(d=>put(d,"rev",{team:l.team,title:l.title,n:RV_INT[rvState(l,d).stage]||30,mark:l.hist[d]}));
     const s=rvState(l,"9999");if(s.done)return;
-    chain(l,s.stage,s.due<today?today:s.due,false);
+    if(s.due<today){
+      put(s.due,"rev",{team:l.team,title:l.title,n:RV_INT[s.stage]});
+      chain(l,s.stage,today,false);
+      const r=map[today].rev;r.forEach(x=>{if(x.title===l.title&&x.n===RV_INT[s.stage])x.title+=" (밀림)"});
+    }else chain(l,s.stage,s.due,false);
   });
   rvUnheard().forEach(x=>{
     const late=x.plan<today,at=late?today:x.plan;

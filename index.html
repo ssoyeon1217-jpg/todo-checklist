@@ -2132,6 +2132,28 @@ function resolveEntry(text,sc,cfg){
   }
   return{ids,issues};
 }
+/* 인강 복습 기록: 들은 날과 ○△✕ 표시한 날을 '본 날'로 셈. 어느 범위인지는 강의마다 사용자가 직접 고른 것만 반영 */
+function lectureSubjects(title){
+  const t=String(title||"").replace(/^\S+\s+/,"");
+  return{subj:Object.keys(FULLN).filter(k=>t.includes(k)).map(k=>FULLN[k]),gen:/총론|창체|역량/.test(t)};
+}
+function extractLectures(docs){
+  const out=[];
+  for(const l of((docs&&docs.review&&docs.review.items)||[])){
+    if(!l||!l.title||!/^\d{4}-\d{2}-\d{2}$/.test(l.watched))continue;
+    new Set([l.watched,...Object.keys(l.hist||{})]).forEach(d=>out.push({d,text:String(l.title)}));
+  }
+  return out;
+}
+/* 이 강의와 관련 있어 보이는 범위 항목(고르는 목록). 앞 번호 강의에서 골랐던 것은 미리 체크 */
+function lectureChoices(title,sc,cfg){
+  const p=lectureSubjects(title),genCat=sc.catByKey.gen;
+  const cand=sc.items.filter(i=>(i.subj&&p.subj.includes(i.subj))||(p.gen&&i.cat===genCat)).map(i=>i.id);
+  const base=String(title).replace(/\s*\d+회?$/,"");
+  let pre=[];
+  Object.keys(cfg.link||{}).forEach(k=>{if(k.startsWith("lec|")&&k.slice(4).replace(/\s*\d+회?$/,"")===base)pre=cfg.link[k]});
+  return{cand:cand.length?cand:null,pre};
+}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function dayDiff(a,b){const f=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12)};return Math.round((f(b)-f(a))/864e5)}
 function analyze(docs,scopeText,cfgIn,todayIso){
@@ -2151,6 +2173,14 @@ function analyze(docs,scopeText,cfgIn,todayIso){
     if(r.ids.length&&e.d>lastDate)lastDate=e.d;
     for(const id of r.ids){const s=stats.get(id);if(!s)continue;const k=id+"@"+e.d+"@"+e.text;if(cfg.exc[k]){s.exc.push(Object.assign({k},e));continue}s.dates.add(e.d);s.log.push(Object.assign({k},e))}
     for(const is of r.issues)note(is,e.d,e.text);
+  }
+  for(const e of extractLectures(docs)){
+    const key="lec|"+e.text;
+    if(cfg.ign[key])continue;
+    const ids=(Array.isArray(cfg.link[key])?cfg.link[key]:[]).filter(id=>stats.has(id));
+    if(!ids.length){note(Object.assign({kind:"lec",key,title:e.text},lectureChoices(e.text,sc,cfg)),e.d,e.text);continue}
+    if(e.d>lastDate)lastDate=e.d;
+    for(const id of ids){const s=stats.get(id),x={d:e.d,text:e.text,k:id+"@"+e.d+"@"+key};if(cfg.exc[x.k]){s.exc.push(x);continue}s.dates.add(e.d);s.log.push(x)}
   }
   const due=Math.max(1,cfg.dueDays|0||5),freshMax=Math.min(3,due);
   const counts={never:0,due:0,ok:0,fresh:0};
@@ -2262,6 +2292,11 @@ function rmIssueHtml(is,i){
   if(is.kind==="none"){
     return '<div class="rm-card"><div class="q">'+rmE(is.cat)+"에 '"+rmE(RMCORE.SNAME[is.subj])+"'(이)가 범위에 없어요</div><div class=\"why\">"+dates+"에 기록했어요 ("+is.n+'번)</div><div class="ex">'+rmE(is.texts.slice(0,3).join(" / "))+'</div><div class="rm-act"><button type="button" class="btn main" data-act="add" data-i="'+i+'">범위에 추가</button><button type="button" class="btn" data-act="noadd" data-i="'+i+'">범위에 넣지 않기</button></div></div>';
   }
+  if(is.kind==="lec"){
+    return '<div class="rm-card"><div class="q">🎧 '+rmE(is.title)+'</div><div class="why">이 강의에서 다룬 범위를 골라 주세요 · '+dates+'</div>'
+      +'<details><summary>범위 고르기</summary><div class="rm-pick">'+rmPickList(is.pre,is.cand)+'</div></details>'
+      +'<div class="rm-act"><button type="button" class="btn main" data-act="link" data-i="'+i+'">고른 범위에 반영</button><button type="button" class="btn" data-act="ign" data-i="'+i+'">반영 안 함</button></div></div>';
+  }
   const amb=is.kind==="amb";
   const label=amb?(RMCORE.SNAME[is.subj]+" — "+is.text):is.key;
   return '<div class="rm-card"><div class="q">'+rmE(label)+'</div><div class="why">'+rmE(is.why)+" · "+dates+" ("+is.n+'번)</div>'
@@ -2283,7 +2318,7 @@ function rmSetHtml(){
    +'<div class="rm-act"><button type="button" class="btn main" data-act="scopeSave">범위 저장</button><button type="button" class="btn" data-act="scopeReset">기본 범위로</button></div>'
    +'<p class="rm-note" id="rmScopeMsg"></p>'
    +'<div class="rm-act"><button type="button" class="btn" data-act="clr">'+(rm.clr?"한 번 더 누르면 지워요":"연결·무시 기록 지우기 ("+nrule+"개)")+"</button></div>"
-   +'<p class="rm-note">할 일의 \'공부\' 항목 안에서 ○·△로 표시한 세부 내용을 읽어요. 기록 자체는 바꾸지 않아요.</p></div>';
+   +'<p class="rm-note">할 일의 \'공부\' 항목 안에서 ○·△로 표시한 세부 내용을 읽어요. 강의 복습에서 들었거나 ○△✕ 표시한 강의는 \'확인\' 탭에서 고른 범위에 반영돼요. 기록 자체는 바꾸지 않아요.</p></div>';
 }
 function rmRender(){
   if(!rm.open)return;

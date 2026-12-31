@@ -217,7 +217,7 @@ dialog p{margin:0 0 12px;color:var(--soft);font-size:.88rem}
 .rm-tile{border:0;border-radius:12px;padding:9px 10px;text-align:left;color:var(--ink);cursor:pointer;display:grid;gap:2px;position:relative;min-height:62px}
 .rm-tile b{font-weight:600;font-size:.95rem;padding-right:16px;word-break:keep-all}
 .rm-tile small{font-size:.75rem;opacity:.85}
-.rm-tile .ic{position:absolute;right:8px;top:7px;font-size:.8rem;opacity:.8}
+.rm-tile .ic{position:absolute;right:9px;top:6px;font-size:1.05rem;font-weight:700}
 .rm-tile[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:1px}
 .rm-detail{position:sticky;bottom:0;background:var(--bg);border-radius:14px;padding:12px 14px;margin-top:8px;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
 .rm-detail h4{margin:0 0 2px;font-size:1rem;font-weight:600}
@@ -1427,7 +1427,7 @@ function drawDay(ctx,draw){
     const date=ymd(cur),today=ymd(new Date()),future=date>today;
     const hear=rvUnheard().filter(x=>x.plan===date||(date===today&&x.plan<date)).map(x=>({title:x.title,note:x.plan<date?"밀림":"",m:""}))
       .concat(rvDoc.items.filter(l=>l.watched===date).map(l=>({title:l.title,note:"들음",m:"done"})));
-    const revs=rvList(date,today).map(x=>({title:x.l.title,note:(RV_INT[x.s.stage]||30)+"일차"+(!x.m&&x.s.due<date?" · 밀림":""),m:x.m,noBox:future}));
+    const revs=rvList(date,today).map(x=>({title:x.l.title,note:rvTag(RV_INT[x.s.stage])+(!x.m&&x.s.due<date?" · 밀림":""),m:x.m,noBox:future}));
     lectures=hear.length+revs.length;
     if(lectures){
       if(draw){ctx.font="700 30px "+FONT;ctx.fillStyle=C.soft;ctx.textAlign="left";ctx.fillText("강의 복습",P,y+30);ctx.fillStyle=C.line;ctx.fillRect(P,y+48,W-2*P,2)}
@@ -2068,7 +2068,7 @@ function parseScope(text){
   return{cats,items,issues,catByKey};
 }
 function isStudy(t){const x=String((t&&t.text)||"").trim();return x.startsWith("공부")&&!/아님|제외/.test(x)}
-function extractStudy(docs){            /* ○ 또는 △ 로 표시된 공부 세부 내용만 */
+function extractStudy(docs){            /* ○△✕ 로 표시된 공부 세부 내용 */
   const out=[];
   for(const id of Object.keys(docs||{})){
     const m=/^d-(\d{4}-\d{2}-\d{2})$/.exec(id);if(!m)continue;
@@ -2078,7 +2078,7 @@ function extractStudy(docs){            /* ○ 또는 △ 로 표시된 공부 �
         if(!isStudy(t))continue;
         for(const s of(Array.isArray(t.subs)?t.subs:[])){
           const mk=s&&(s.mark||(s.done?"o":""));
-          if(mk==="o"||mk==="t")out.push({d:m[1],text:String(s.text||""),mark:mk});
+          if(mk==="o"||mk==="t"||mk==="x")out.push({d:m[1],text:String(s.text||""),mark:mk});
         }
       }
     }
@@ -2142,7 +2142,7 @@ function extractLectures(docs){
   const out=[];
   for(const l of((docs&&docs.review&&docs.review.items)||[])){
     if(!l||!l.title||!/^\d{4}-\d{2}-\d{2}$/.test(l.watched))continue;
-    new Set([l.watched,...Object.keys(l.hist||{})]).forEach(d=>out.push({d,text:String(l.title)}));
+    new Set([l.watched,...Object.keys(l.hist||{})]).forEach(d=>out.push({d,text:String(l.title),mark:(l.hist||{})[d]||""}));
   }
   return out;
 }
@@ -2181,7 +2181,7 @@ function analyze(docs,scopeText,cfgIn,todayIso){
     const ids=(Array.isArray(cfg.link[key])?cfg.link[key]:[]).filter(id=>stats.has(id));
     if(!ids.length){note(Object.assign({kind:"lec",key,title:e.text},lectureChoices(e.text,sc,cfg)),e.d,e.text);continue}
     if(e.d>lastDate)lastDate=e.d;
-    for(const id of ids){const s=stats.get(id),x={d:e.d,text:e.text,k:id+"@"+e.d+"@"+key};if(cfg.exc[x.k]){s.exc.push(x);continue}s.dates.add(e.d);s.log.push(x)}
+    for(const id of ids){const s=stats.get(id),x={d:e.d,text:e.text,mark:e.mark,k:id+"@"+e.d+"@"+key};if(cfg.exc[x.k]){s.exc.push(x);continue}s.dates.add(e.d);s.log.push(x)}
   }
   const due=Math.max(1,cfg.dueDays|0||5),freshMax=Math.min(3,due);
   const counts={never:0,due:0,ok:0,fresh:0};
@@ -2190,7 +2190,10 @@ function analyze(docs,scopeText,cfgIn,todayIso){
     const days=last?Math.max(0,dayDiff(last,todayIso)):null;
     const status=!last?"never":days<=freshMax?"fresh":days<=due?"ok":"due";
     counts[status]++;
-    return Object.assign({},it,{n:dates.length,last,days,status,log:s.log.sort((a,b)=>b.d.localeCompare(a.d)),exc:s.exc});
+    /* 이해도: 표시가 있는 가장 최근 날 기준. 같은 날에 여럿이면 가장 약한 표시 */
+    const marked=s.log.filter(e=>e.mark),md=marked.reduce((a,e)=>e.d>a?e.d:a,"");
+    const level=["x","t","o"].find(m=>marked.some(e=>e.d===md&&e.mark===m))||"";
+    return Object.assign({},it,{n:dates.length,last,days,status,level,log:s.log.sort((a,b)=>b.d.localeCompare(a.d)),exc:s.exc});
   });
   const review=items.filter(i=>i.status==="never"||i.status==="due").sort((a,b)=>{
     if(a.status!==b.status)return a.status==="never"?-1:1;
@@ -2198,7 +2201,8 @@ function analyze(docs,scopeText,cfgIn,todayIso){
     return a.order-b.order;
   });
   const iss=[...issues.values()].map(x=>Object.assign(x,{dates:[...x.dates].sort(),texts:[...x.texts]}));
-  return{sc,cfg,items,counts,review,issues:iss,lastDate};
+  const weak=items.filter(i=>i.level==="x"||i.level==="t").sort((a,b)=>a.level!==b.level?(a.level==="x"?-1:1):b.days-a.days||a.order-b.order);
+  return{sc,cfg,items,counts,review,weak,issues:iss,lastDate};
 }
 return{lectureChoices,DEFAULT_SCOPE,DEFAULT_CFG,SNAME,CAT_LABEL,parseEntry,textKey,parseScope,extractStudy,resolveEntry,analyze,iso,dayDiff};
 })();
@@ -2209,7 +2213,8 @@ const rmDlg=document.getElementById("rmDlg");
 const rm={tab:"map",view:"cat",sel:null,docs:{},scope:RMCORE.DEFAULT_SCOPE,cfg:Object.assign({},RMCORE.DEFAULT_CFG),res:null,loading:false,clr:false,open:false};
 const rmE=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rmMD=d=>d?Number(d.slice(5,7))+"/"+Number(d.slice(8,10)):"";
-const RM_ST={never:{l:"아직 안 봄",i:"✕"},due:{l:"복습 필요",i:"!"},ok:{l:"적당함",i:"○"},fresh:{l:"최근에 봄",i:"●"}};
+const RM_ST={never:{l:"아직 안 봄"},due:{l:"복습 필요"},ok:{l:"적당함"},fresh:{l:"최근에 봄"}};
+const RM_LV={o:{l:"알아요",i:"○"},t:{l:"헷갈려요",i:"△"},x:{l:"몰라요",i:"✕"}};
 const RM_SUBJ="국수사도과실체음미영통";
 function rmToday(){return ymd(new Date())}
 function rmCfgOf(c){
@@ -2243,14 +2248,15 @@ function rmPickList(preIds,candIds){
 }
 function rmByDay(log){const m=new Map();for(const e of log){let g=m.get(e.d);if(!g){g={d:e.d,es:[]};m.set(e.d,g)}g.es.push(e)}return[...m.values()].sort((a,b)=>b.d.localeCompare(a.d))}
 function rmTile(it){
-  const st=RM_ST[it.status];
-  const sub=it.status==="never"?"아직 안 봄":it.n+"회 · "+(it.days===0?"오늘":it.days+"일 전");
+  const st=RM_ST[it.status],lv=RM_LV[it.level];
+  const sub=it.status==="never"?"아직 안 봄":(lv?lv.l+" · ":"")+(it.days===0?"오늘":it.days+"일 전");
   const nm=rm.view==="cat"?it.name:(it.solo?it.name:it.cat);
-  return '<button type="button" class="rm-tile" data-st="'+it.status+'" data-act="sel" data-id="'+rmE(it.id)+'" aria-pressed="'+(rm.sel===it.id)+'" aria-label="'+rmE(nm+", "+st.l+", "+sub)+'"><b>'+rmE(nm)+'</b><small>'+rmE(sub)+'</small><span class="ic" aria-hidden="true">'+st.i+"</span></button>";
+  return '<button type="button" class="rm-tile" data-st="'+it.status+'" data-act="sel" data-id="'+rmE(it.id)+'" aria-pressed="'+(rm.sel===it.id)+'" aria-label="'+rmE(nm+", "+st.l+", "+sub)+'"><b>'+rmE(nm)+'</b><small>'+rmE(sub)+'</small>'+(lv?'<span class="ic" aria-hidden="true">'+lv.i+"</span>":"")+"</button>";
 }
 function rmMapHtml(){
   const r=rm.res;let h="";
-  h+='<div class="rm-sum"><span class="rm-chip" data-st="never">✕ 아직 안 봄 '+r.counts.never+'</span><span class="rm-chip" data-st="due">! 복습 필요 '+r.counts.due+'</span><span class="rm-chip" data-st="ok">○ 적당함 '+r.counts.ok+'</span><span class="rm-chip" data-st="fresh">● 최근에 봄 '+r.counts.fresh+"</span></div>";
+  h+='<div class="rm-sum"><span class="rm-chip" data-st="never">아직 안 봄 '+r.counts.never+'</span><span class="rm-chip" data-st="due">복습 필요 '+r.counts.due+'</span><span class="rm-chip" data-st="ok">적당함 '+r.counts.ok+'</span><span class="rm-chip" data-st="fresh">최근에 봄 '+r.counts.fresh+"</span></div>";
+  h+='<p class="rm-note">색은 얼마나 최근에 봤는지, ○△✕는 마지막으로 표시한 이해도예요. ✕ 몰라요 '+r.items.filter(i=>i.level==="x").length+" · △ 헷갈려요 "+r.items.filter(i=>i.level==="t").length+"</p>";
   h+='<div class="rm-seg"><button type="button" data-act="view" data-v="cat" aria-pressed="'+(rm.view==="cat")+'">분류별</button><button type="button" data-act="view" data-v="subj" aria-pressed="'+(rm.view==="subj")+'">과목별</button></div>';
   const groups=[];
   if(rm.view==="cat"){
@@ -2272,21 +2278,21 @@ function rmMapHtml(){
   const sel=rm.sel&&r.items.find(i=>i.id===rm.sel);
   if(sel){
     const st=RM_ST[sel.status];
-    h+='<div class="rm-detail"><h4>'+rmE(sel.solo?sel.name:sel.cat+" · "+sel.name)+"</h4><p>"+st.l+(sel.last?" · 마지막 "+rmMD(sel.last)+" ("+(sel.days===0?"오늘":sel.days+"일 전")+")":"")+"</p>"
-      +(sel.log.length?"<ul>"+rmByDay(sel.log).slice(0,30).map(g=>"<li><span>"+rmMD(g.d)+"</span>"+(g.es.length>1?"<small>같은 날 "+g.es.length+"번 기록, 1일로 셈</small>":"")+g.es.map(e=>'<div class="rm-ln">'+rmE(e.text)+' <button type="button" class="rm-del" data-act="exc" data-k="'+rmE(e.k)+'" aria-label="이 기록 빼기">빼기</button></div>').join("")+"</li>").join("")+"</ul><p class=\"rm-note\" style=\"margin:6px 0 0\">잘못 들어간 기록은 '빼기'로 지우세요.</p>":"<p>연결된 기록이 없어요.</p>")
+    h+='<div class="rm-detail"><h4>'+rmE(sel.solo?sel.name:sel.cat+" · "+sel.name)+"</h4><p>"+(sel.level?RM_LV[sel.level].i+" "+RM_LV[sel.level].l+" · ":"")+st.l+(sel.last?" · 마지막 "+rmMD(sel.last)+" ("+(sel.days===0?"오늘":sel.days+"일 전")+")":"")+"</p>"
+      +(sel.log.length?"<ul>"+rmByDay(sel.log).slice(0,30).map(g=>"<li><span>"+rmMD(g.d)+"</span>"+(g.es.length>1?"<small>같은 날 "+g.es.length+"번 기록, 1일로 셈</small>":"")+g.es.map(e=>'<div class="rm-ln">'+(e.mark?RM_LV[e.mark].i+" ":"")+rmE(e.text)+' <button type="button" class="rm-del" data-act="exc" data-k="'+rmE(e.k)+'" aria-label="이 기록 빼기">빼기</button></div>').join("")+"</li>").join("")+"</ul><p class=\"rm-note\" style=\"margin:6px 0 0\">잘못 들어간 기록은 '빼기'로 지우세요.</p>":"<p>연결된 기록이 없어요.</p>")
       +(sel.exc.length?'<details><summary>뺀 기록 '+sel.exc.length+'개</summary><ul>'+sel.exc.map(e=>"<li><span>"+rmMD(e.d)+"</span>"+rmE(e.text)+' <button type="button" class="rm-del" data-act="unexc" data-k="'+rmE(e.k)+'">되돌리기</button></li>').join("")+"</ul></details>":"")
       +'<div class="rm-act" style="margin-top:8px"><button type="button" class="btn" data-act="sel" data-id="">닫기</button></div></div>';
   }
   return h;
 }
 function rmReviewHtml(){
-  const r=rm.res;
-  if(!r.review.length)return '<div class="rm-empty">복습이 필요한 항목이 없어요 👏</div>';
-  return '<p class="rm-note">한 번도 안 본 항목이 먼저, 그다음은 오래 안 본 순서예요.</p><ul class="rm-list">'+r.review.map(it=>{
-    const nm=it.solo?it.name:it.cat+" · "+it.name;
-    const sub=it.status==="never"?"아직 안 봄":it.days+"일째 안 봄 (마지막 "+rmMD(it.last)+")";
-    return '<li data-st="'+it.status+'" style="background:var(--rm-'+it.status+')"><b>'+rmE(nm)+"</b><small>"+rmE(sub)+"</small></li>";
-  }).join("")+"</ul>";
+  const r=rm.res,name=it=>it.solo?it.name:it.cat+" · "+it.name;
+  const list=(a,sub)=>'<ul class="rm-list">'+a.map(it=>'<li data-st="'+it.status+'" style="background:var(--rm-'+it.status+')"><b>'+rmE(name(it))+"</b><small>"+rmE(sub(it))+"</small></li>").join("")+"</ul>";
+  if(!r.review.length&&!r.weak.length)return '<div class="rm-empty">복습이 필요한 항목이 없어요 👏</div>';
+  let h="";
+  if(r.weak.length)h+='<div class="rm-grp"><h4>약한 범위<small>'+r.weak.length+'개</small></h4>'+list(r.weak,it=>RM_LV[it.level].i+" "+RM_LV[it.level].l+" · "+(it.days===0?"오늘":it.days+"일 전"))+"</div>";
+  if(r.review.length)h+='<div class="rm-grp"><h4>오래 안 본 범위<small>'+r.review.length+'개</small></h4>'+list(r.review,it=>it.status==="never"?"아직 안 봄":it.days+"일째 안 봄 (마지막 "+rmMD(it.last)+")")+"</div>";
+  return h;
 }
 function rmIssueHtml(is,i){
   const dates=is.dates.map(rmMD).join(", ");
@@ -2346,7 +2352,7 @@ function rmSetHtml(){
    +'<div class="rm-act"><button type="button" class="btn main" data-act="scopeSave">범위 저장</button><button type="button" class="btn" data-act="scopeReset">기본 범위로</button></div>'
    +'<p class="rm-note" id="rmScopeMsg"></p>'
    +'<div class="rm-act"><button type="button" class="btn" data-act="clr">'+(rm.clr?"한 번 더 누르면 지워요":"연결·무시 기록 지우기 ("+nrule+"개)")+"</button></div>"
-   +'<p class="rm-note">할 일의 \'공부\' 항목 안에서 ○·△로 표시한 세부 내용을 읽어요. 강의 복습에서 들었거나 ○△✕ 표시한 강의는 \'확인\' 탭에서 고른 범위에 반영돼요. 기록 자체는 바꾸지 않아요.</p></div>';
+   +'<p class="rm-note">할 일의 \'공부\' 항목 안에서 ○△✕로 표시한 세부 내용을 읽어요. 강의 복습에서 들었거나 ○△✕ 표시한 강의는 \'확인\' 탭에서 고른 범위에 반영돼요. 기록 자체는 바꾸지 않아요.</p></div>';
 }
 function rmRender(){
   if(!rm.open)return;
@@ -2423,6 +2429,8 @@ rmDlg.addEventListener("change",e=>{
 /* ---------- 강의 복습 [복습]: 들은 날 기준 1·3·7·14·30일 누적복습 ---------- */
 const REVIEW_ON=true;   /* ← false 로 바꾸면 복습 기능이 통째로 꺼집니다(기록은 남아 있어요) */
 const RV_INT=[1,3,7,14,30];
+const RV_KEEP=60,RV_KN=RV_INT[RV_INT.length-1]+RV_KEEP;   /* 30일 복습 뒤에는 60일마다 유지 복습 */
+const rvTag=n=>n&&n<=30?n+"일차":"유지 복습";
 const RV_TEAM={bsg:"백승기",gjk:"구자경"};
 /* 업로드 일정표(2026-12-21 ~ 2027-07-09). [첫 업로드일, 매주 과목을 순서대로 "과목*주수" · "-" 는 휴강] */
 const RV_PLAN={
@@ -2474,20 +2482,19 @@ function rvUnheard(){
 function rvHear(x){rvDoc.items.push({id:x.id,team:x.team,title:x.title,watched:ymd(cur),hist:{}});rvSave()}
 /* date 보다 앞선 표시만 차례로 적용해서 지금 단계와 다음 복습일을 계산 */
 function rvState(l,date){
-  const gap=i=>RV_INT[i]-(i?RV_INT[i-1]:0);
+  const top=RV_INT.length,gap=i=>i>=top?RV_KEEP:RV_INT[i]-(i?RV_INT[i-1]:0);
   let stage=0,due=rvPlus(l.watched,1);
   Object.keys(l.hist||{}).filter(d=>d<date).sort().forEach(d=>{
-    if(stage>=RV_INT.length)return;
     const m=l.hist[d];
-    if(m==="o"){stage++;if(stage<RV_INT.length)due=rvPlus(d,gap(stage))}
+    if(m==="o"){stage=Math.min(top,stage+1);due=rvPlus(d,gap(stage))}
     else if(m==="t")due=rvPlus(d,gap(stage));
     else if(m==="x"){stage=0;due=rvPlus(d,1)}
   });
-  return {stage,due,done:stage>=RV_INT.length};
+  return {stage,due};
 }
 function rvList(date,today){
   return rvDoc.items.map(l=>({l,s:rvState(l,date),m:(l.hist||{})[date]||""}))
-    .filter(x=>x.l.watched<date&&(x.m||(!x.s.done&&(date===today?x.s.due<=date:x.s.due===date))))
+    .filter(x=>x.l.watched<date&&(x.m||(date===today?x.s.due<=date:x.s.due===date)))
     .sort((a,b)=>a.s.due.localeCompare(b.s.due)||b.l.watched.localeCompare(a.l.watched));
 }
 function rvSave(){saveDoc("review",rvDoc);renderReview()}
@@ -2560,7 +2567,7 @@ function renderReview(){
       mk.setAttribute("aria-label",x.l.title+" · "+(MARK_NAME[x.m]||"표시 없음")+" · 누르면 바뀌어요");
       r.append(mk);
     }
-    r.append(title(x.l),el("small","",(RV_INT[x.s.stage]||30)+"일차"+(!x.m&&x.s.due<date?" · 밀림":"")));
+    r.append(title(x.l),el("small","",rvTag(RV_INT[x.s.stage])+(!x.m&&x.s.due<date?" · 밀림":"")));
     box.append(r);
   });
   if(!todo.length&&!watched.length&&!list.length)box.append(el("div","rv-row","이 날은 할 강의가 없어요"));
@@ -2586,19 +2593,19 @@ function rvProject(today){
   const map={},add=(d,o)=>(map[d]||(map[d]={heard:[],rev:[]}));
   const put=(d,kind,o)=>{add(d);map[d][kind].push(o)};
   const chain=(l,stage,due,plan)=>{
-    for(let i=stage;i<RV_INT.length;i++){
-      put(due,"rev",{team:l.team,title:l.title,n:RV_INT[i],plan});
-      if(i+1<RV_INT.length)due=rvPlus(due,RV_INT[i+1]-RV_INT[i]);
+    for(let i=stage;i<=RV_INT.length;i++){
+      put(due,"rev",{team:l.team,title:l.title,n:RV_INT[i]||RV_KN,plan});
+      due=rvPlus(due,i+1<RV_INT.length?RV_INT[i+1]-RV_INT[i]:RV_KEEP);
     }
   };
   rvDoc.items.forEach(l=>{
     put(l.watched,"heard",{team:l.team,title:l.title,done:true});
-    Object.keys(l.hist||{}).filter(d=>d<=today).forEach(d=>put(d,"rev",{team:l.team,title:l.title,n:RV_INT[rvState(l,d).stage]||30,mark:l.hist[d]}));
-    const s=rvState(l,"9999");if(s.done)return;
+    Object.keys(l.hist||{}).filter(d=>d<=today).forEach(d=>put(d,"rev",{team:l.team,title:l.title,n:RV_INT[rvState(l,d).stage]||RV_KN,mark:l.hist[d]}));
+    const s=rvState(l,"9999");
     if(s.due<today){
-      put(s.due,"rev",{team:l.team,title:l.title,n:RV_INT[s.stage]});
+      put(s.due,"rev",{team:l.team,title:l.title,n:RV_INT[s.stage]||RV_KN});
       chain(l,s.stage,today,false);
-      const r=map[today].rev;r.forEach(x=>{if(x.title===l.title&&x.n===RV_INT[s.stage])x.title+=" (밀림)"});
+      const r=map[today].rev;r.forEach(x=>{if(x.title===l.title&&x.n===(RV_INT[s.stage]||RV_KN))x.title+=" (밀림)"});
     }else chain(l,s.stage,s.due,false);
   });
   rvUnheard().forEach(x=>{
@@ -2624,7 +2631,7 @@ function rvDrawCal(){
     card.append(head);
     const chip=(x,tag,extra)=>{const c=el("div","rvc "+x.team+(extra||""));c.append(el("span","rvn",tag),document.createTextNode(x.title+(x.mark?" "+MARKS[x.mark]:"")));card.append(c)};
     v.heard.forEach(x=>chip(x,x.done?"들음":"듣기"," new"));
-    v.rev.sort((a,b)=>a.n-b.n).forEach(x=>chip(x,x.n+"일차"));
+    v.rev.sort((a,b)=>a.n-b.n).forEach(x=>chip(x,rvTag(x.n)));
     if(!v.heard.length&&!v.rev.length)card.append(el("div","rvc none","없음"));
     box.append(card);
   }
